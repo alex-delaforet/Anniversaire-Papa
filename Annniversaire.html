@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Joyeux anniversaire papa !</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#2b1463;font-family:'Lilita One','Arial Rounded MT Bold',sans-serif;overflow:hidden;color:#fff}
+.scene{position:fixed;inset:0;background:radial-gradient(circle at 50% 55%,#6a2fc2,#2b1463 70%);display:grid;place-items:center;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.fanions{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex}
+.fanions i{flex:1;height:clamp(24px,7vmin,60px);clip-path:polygon(0 0,100% 0,50% 100%);background:#ffd23f}
+.fanions i:nth-child(4n+2){background:#ff4f81}.fanions i:nth-child(4n+3){background:#2ee6c5}.fanions i:nth-child(4n){background:#ff8a3d}
+.ballon{position:absolute;bottom:-25vmin;width:13vmin;height:16vmin;border-radius:50%;background:var(--c);left:var(--x);animation:monte var(--d) linear var(--r) infinite}
+.ballon::after{content:"";position:absolute;top:100%;left:50%;width:1px;height:9vmin;background:#fff8}
+@keyframes monte{to{transform:translateY(-140vh)}}
+button{position:relative;z-index:2;font:inherit;font-size:clamp(1.6rem,7vmin,3rem);color:#2b1463;background:#ffd23f;border:0;border-radius:99px;padding:.6em 1.4em;box-shadow:0 .25em 0 #c98a00;cursor:pointer;animation:pouls 1.4s ease-in-out infinite}
+button:active{box-shadow:none;translate:0 .25em}
+button:focus-visible,#rejouer:focus-visible{outline:4px solid #fff;outline-offset:4px}
+@keyframes pouls{50%{scale:1.07}}
+h1{position:relative;z-index:2;margin:0;padding:0 4vw;font-weight:400;font-size:clamp(2.6rem,13vmin,8rem);line-height:1.05;text-shadow:0 .08em 0 #ff4f81;animation:pop .8s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes pop{from{scale:0;rotate:-8deg}}
+#rejouer{font-size:1.1rem;margin-top:2rem;animation:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.ballon,button,h1{animation:none}.ballon{bottom:8vh}}
+</style>
+</head>
+<body>
+<main class="scene">
+  <div class="fanions" aria-hidden="true"></div>
+  <div id="ballons" aria-hidden="true"></div>
+  <button id="go">Clique ici !</button>
+  <div id="message" hidden aria-live="polite">
+    <h1>Joyeux anniversaire papa !</h1>
+    <button id="rejouer">Encore des confettis</button>
+  </div>
+</main>
+<canvas id="c"></canvas>
+<script>
+const couleurs = ['#ffd23f','#ff4f81','#2ee6c5','#ff8a3d','#4da6ff','#b6ff5c','#fff'];
+const hasard = (a, b) => a + Math.random() * (b - a);
+
+document.querySelector('.fanions').innerHTML = '<i></i>'.repeat(14);
+for (let i = 0; i < 8; i++) {
+  const b = document.createElement('div');
+  b.className = 'ballon';
+  b.style.cssText = `--c:${couleurs[i % 6]};--x:${i * 12 + 2}%;--d:${hasard(9, 16)}s;--r:-${hasard(0, 12)}s`;
+  document.getElementById('ballons').appendChild(b);
+}
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let confettis = [], anim = null, avant = 0;
+
+function redimensionner() {
+  const d = window.devicePixelRatio || 1;
+  canvas.width = innerWidth * d;
+  canvas.height = innerHeight * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', redimensionner);
+redimensionner();
+
+function explosion(x, y, nombre) {
+  const force = Math.max(innerWidth, innerHeight) / 60;
+  for (let i = 0; i < nombre; i++) {
+    const angle = hasard(0, Math.PI * 2), v = hasard(2, force);
+    confettis.push({
+      x, y,
+      vx: Math.cos(angle) * v,
+      vy: Math.sin(angle) * v - force / 2,
+      w: hasard(6, 12), h: hasard(8, 18),
+      rot: hasard(0, 6), vr: hasard(-.3, .3),
+      c: couleurs[Math.floor(hasard(0, couleurs.length))]
+    });
+  }
+  if (!anim) { avant = performance.now(); anim = requestAnimationFrame(dessiner); }
+}
+
+function dessiner(t) {
+  const k = Math.min((t - avant) / 16.7, 3); // même vitesse sur tous les écrans
+  avant = t;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const p of confettis) {
+    p.vx *= Math.pow(.97, k);
+    p.vy = Math.min(p.vy + .25 * k, 4);
+    p.x += (p.vx + Math.sin(p.rot) * .8) * k;
+    p.y += p.vy * k;
+    p.rot += p.vr * k;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = p.c;
+    ctx.fillRect(-p.w / 2, -p.h / 2 * Math.cos(p.rot * 2), p.w, p.h * Math.cos(p.rot * 2));
+    ctx.restore();
+  }
+  confettis = confettis.filter(p => p.y < innerHeight + 30);
+  anim = confettis.length ? requestAnimationFrame(dessiner) : null;
+}
+
+function feter() {
+  explosion(innerWidth / 2, innerHeight / 2, 300);
+  setTimeout(() => explosion(innerWidth * .15, innerHeight * .7, 90), 350);
+  setTimeout(() => explosion(innerWidth * .85, innerHeight * .7, 90), 600);
+}
+
+document.getElementById('go').onclick = e => {
+  e.target.hidden = true;
+  document.getElementById('message').hidden = false;
+  feter();
+};
+document.getElementById('rejouer').onclick = feter;
+</script>
+</body>
+</html>
